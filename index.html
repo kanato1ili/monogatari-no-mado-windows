@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>銀河鉄道の夜</title>
+<meta name="claude:search" content="宮沢賢治『銀河鉄道の夜』を題材にした、触って動かせる 3D シーン。光の線と粒子で描いた汽車が天の川の水面を走り、銀河・白鳥・鷺・蝎の火・南十字・石炭袋の六つの停車場をめぐる。ドラッグで見回し、クリックで波紋や流れ星を起こす。夜空、WebGL、パーティクル、インタラクティブアート。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Antique&family=Zen+Old+Mincho:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* 配置: 左に縦書きの題、右に本文の一節、下に路線図。中央はすべて空に明け渡す */
+:root{
+  color-scheme:dark;
+  --yoru:#040814; --kikyo:#8f9be0; --gin:#e6eefb; --kasumi:#a9b8d4; --lamp:#ffc27a; --sen:rgba(200,218,255,.34);
+  --display:"Zen Antique","Hiragino Mincho ProN","Yu Mincho",serif; --body:"Zen Old Mincho","Hiragino Mincho ProN","Yu Mincho",serif;
+}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html,body{height:100%;background:var(--yoru);color:var(--gin);font-family:var(--body);overflow:hidden;overscroll-behavior:none}
+#sky{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#sky:active{cursor:grabbing}
+.ui{position:fixed;pointer-events:none;transition:opacity .8s,visibility .8s;text-shadow:0 0 18px rgba(4,8,20,.9),0 1px 3px rgba(4,8,20,.8)}
+.bare .ui,.wall .ui{opacity:0;visibility:hidden}
+.wall .ui{display:none}
+/* 壁紙で「文字を出す」を選んだとき: 題と一節だけ */
+.wall.text .title,.wall.text #quote{display:flex;opacity:1;visibility:visible}
+.wall.text #quote{display:block}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;pointer-events:auto;text-shadow:inherit}
+button:focus-visible{outline:2px solid var(--lamp);outline-offset:4px;border-radius:3px}
+
+.title{left:clamp(18px,3.2vw,48px);top:clamp(18px,4vh,44px);display:flex;flex-direction:row;gap:14px;align-items:flex-start}
+h1{writing-mode:vertical-rl;font:400 clamp(38px,7.4vh,76px)/1 var(--display);letter-spacing:.1em;text-shadow:0 0 34px rgba(150,185,255,.5),0 1px 4px rgba(4,8,20,.8)}
+.by{writing-mode:vertical-rl;font-size:14px;letter-spacing:.42em;color:var(--kasumi);padding-top:6px}
+
+.tools{right:clamp(14px,2.6vw,40px);top:clamp(14px,3vh,32px);display:flex;gap:22px;align-items:center;font-size:15px}
+.seg{display:flex;gap:4px}
+.tools button{padding:9px 11px;min-height:40px;color:var(--kasumi);position:relative;transition:color .25s;white-space:nowrap}
+.tools button:hover{color:var(--gin)}
+.tools button::after{content:"";position:absolute;left:11px;right:11px;bottom:5px;height:1px;background:var(--lamp);transform:scaleX(0);transition:transform .35s}
+.tools button[aria-pressed=true]{color:var(--lamp)}
+.tools button[aria-pressed=true]::after{transform:none}
+
+#quote{right:clamp(20px,3.6vw,60px);top:clamp(84px,14vh,140px);writing-mode:vertical-rl;font-size:clamp(16px,2.35vh,22px);line-height:2.15;letter-spacing:.13em;max-height:62vh}
+#quote span{display:block;opacity:1}
+#quote:not(.in) span{opacity:0;transition:opacity .7s}
+#quote.in span{animation:yomu 1.9s cubic-bezier(.2,.7,.2,1) backwards;animation-delay:var(--d)}
+#quote span:nth-child(2){margin-block-start:0;padding-top:1.4em}
+#quote span:nth-child(3){padding-top:2.8em}
+@keyframes yomu{from{opacity:0;filter:blur(7px);clip-path:inset(0 0 100% 0)}to{opacity:1;filter:none;clip-path:inset(0)}}
+
+.foot{left:0;right:0;bottom:0;padding:70px clamp(18px,3.2vw,48px) clamp(16px,3.4vh,34px);display:grid;grid-template-columns:1fr minmax(0,700px) 1fr;align-items:end;gap:34px;background:linear-gradient(transparent,rgba(4,8,20,.62))}
+.hint{white-space:nowrap;font-size:13px;line-height:1.9;color:var(--kasumi)}
+#route{--at:0;position:relative}
+#name{font:400 25px/1.3 var(--display);letter-spacing:.1em;margin-bottom:12px;text-align:center}
+#stops{display:flex;justify-content:space-between;position:relative}
+#stops::before,#stops::after{content:"";position:absolute;top:14px;left:22px;right:22px;height:1px;background:var(--sen)}
+#stops::after{background:var(--lamp);transform-origin:left;transform:scaleX(var(--at));transition:transform 5s cubic-bezier(.6,0,.25,1);box-shadow:0 0 10px var(--lamp)}
+#stops button{width:44px;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:14px;color:var(--kasumi);white-space:nowrap;position:relative;z-index:1}
+#stops i{width:29px;height:29px;display:grid;place-items:center}
+#stops i::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--yoru);border:1px solid var(--kasumi);transition:all .5s}
+#stops .been i::before{background:var(--kasumi)}
+#stops button:hover{color:var(--gin)}
+#stops button:hover i::before{transform:scale(1.4);border-color:var(--gin)}
+#stops [aria-current] {color:var(--lamp)}
+#stops [aria-current] i::before{width:13px;height:13px;background:var(--lamp);border-color:var(--lamp);box-shadow:0 0 16px 3px rgba(255,180,100,.65)}
+.dep{justify-self:end;text-align:right}
+#go{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;width:94px;height:94px;border-radius:50%;border:1px solid var(--lamp);color:var(--lamp);font:400 25px/1 var(--display);font-size:calc(25px*var(--fit,1));white-space:nowrap;letter-spacing:.1em;padding:0 0 2px .1em;background:rgba(10,10,22,.42);box-shadow:0 0 0 6px rgba(255,194,122,.08),0 0 34px rgba(255,170,90,.25);transition:background .3s,color .3s,box-shadow .3s}
+#go:hover{background:var(--lamp);color:#1a0f06;text-shadow:none;box-shadow:0 0 0 9px rgba(255,194,122,.14),0 0 60px rgba(255,170,90,.55)}
+#next{white-space:nowrap;font-size:13px;color:var(--kasumi);margin-top:12px;letter-spacing:.06em}
+#fail{position:fixed;inset:0;display:grid;place-items:center;padding:32px;text-align:center;line-height:2}
+
+@media (max-width:1280px){.hint{display:none}.foot{grid-template-columns:minmax(0,1fr) auto;gap:22px}}
+@media (max-width:640px){
+  h1{font-size:36px}.by{font-size:12px}.title{top:66px;gap:9px}
+  .tools{left:10px;right:10px;top:10px;justify-content:space-between;gap:2px;font-size:14px}.tools button{padding:9px 7px}.tools button::after{left:7px;right:7px}.seg{gap:0}
+  #quote{top:72px;font-size:15px;line-height:2;max-height:56vh}
+  .foot{gap:14px;padding-bottom:20px}#name{font-size:20px;margin-bottom:6px;text-align:left}#stops button{width:30px;font-size:0;gap:0}#stops::before,#stops::after{left:15px;right:15px}
+  #go{width:76px;height:76px;font-size:calc(20px*var(--fit,1))}#next{display:none}
+}
+@media (max-height:520px){h1{font-size:32px}#quote{top:62px;font-size:14px;line-height:1.8}#go{width:68px;height:68px;font-size:calc(19px*var(--fit,1))}#next{display:none}#name{font-size:18px;margin-bottom:2px}}
+@media (prefers-reduced-motion:reduce){#quote.in span{animation:none}#stops::after{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<header class="ui title"><h1 id="title"></h1><p class="by" id="by"></p></header>
+<div class="ui tools">
+  <div class="seg" role="group" aria-label="眺める場所">
+    <button type="button" id="v1" data-view="shore" aria-pressed="true"></button>
+    <button type="button" id="v2" data-view="front" aria-pressed="false"></button>
+    <button type="button" id="v3" data-view="window" aria-pressed="false"></button>
+    <button type="button" id="v4" data-view="air" aria-pressed="false"></button>
+  </div>
+  <div class="seg">
+    <button type="button" id="snd" aria-pressed="false">音を出す</button>
+    <button type="button" id="bare" title="画面をクリックすると戻ります">文字を隠す</button>
+  </div>
+</div>
+<blockquote class="ui" id="quote" aria-live="polite"></blockquote>
+<footer class="ui foot">
+  <p class="hint" id="hint"></p>
+  <div id="route"><p id="name"></p><nav id="stops" aria-label="停車場"></nav></div>
+  <div class="dep"><button type="button" id="go"></button><p id="next"></p></div>
+</footer>
+<p id="fail" hidden>この端末のブラウザでは WebGL 2 が使えないため、3D を表示できません。<br>Chrome・Edge・Safari の新しい版で開いてください。</p>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
+<script src="kit.js"></script>
+<script src="works/ginga.js"></script>
+<script src="shaders.js"></script>
+<script src="sound.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

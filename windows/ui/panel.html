@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>物語の窓の操作盤</title><link rel="stylesheet" href="ui.css">
+<style>
+body{height:100vh;overflow:hidden;position:relative;background:var(--night)}
+#art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%}
+#mist{position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,8,20,.55),rgba(4,8,20,.05) 26%,rgba(4,8,20,.2) 42%,rgba(4,8,20,.93) 72%)}
+main{position:relative;height:100%;display:flex;flex-direction:column;padding:16px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#status{font-size:12px;text-shadow:0 1px 4px #000;opacity:.95}
+.ico{width:40px;height:40px;border-radius:50%;background:rgba(4,8,20,.55);border:1px solid rgba(230,238,251,.35);display:grid;place-items:center;font-size:17px;line-height:1;flex:none}
+.ico:hover{background:rgba(60,72,104,.8)}
+.name{margin-top:auto;display:flex;align-items:center;gap:12px;justify-content:space-between}
+.name>div{text-align:center;min-width:0}
+h1{font:400 25px/1.35 var(--han);text-shadow:0 0 14px rgba(4,8,20,.9)}
+#scene{font:400 14.5px/1.5 var(--han);color:var(--lamp)}
+#stops{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;margin:14px 0}
+#stops button{font:400 12.5px/1.3 var(--han);min-height:44px;padding:4px 2px;color:var(--line);display:flex;flex-direction:column;align-items:center;gap:6px;border-radius:8px}
+#stops button::before{content:"";width:9px;height:9px;border-radius:50%;border:1.5px solid var(--line);opacity:.75}
+#stops button:hover{background:rgba(230,238,251,.1)}
+#stops button[aria-current=true]{color:var(--lamp)}#stops button[aria-current=true]::before{background:var(--lamp);border-color:var(--lamp);opacity:1;box-shadow:0 0 10px var(--lamp)}
+.row{display:flex;gap:8px}.row .btn{flex:1;padding:0 8px;background:rgba(34,43,71,.9)}.row .strong{background:var(--lamp)}
+</style></head><body>
+<img id="art" alt=""><div id="mist"></div>
+<main>
+<div class="top"><span id="status"></span><button class="ico" id="set" aria-label="設定" title="設定">⚙</button></div>
+<div class="name"><button class="ico" id="prev" aria-label="前の物語">‹</button><div><h1 id="title"></h1><div id="scene"></div></div><button class="ico" id="next" aria-label="次の物語">›</button></div>
+<div id="stops" role="group" aria-label="場面"></div>
+<div class="row"><button class="btn strong" id="go"></button><button class="btn" id="pause"></button></div>
+</main>
+<script src="ui.js"></script>
+<script>
+const $ = i => document.getElementById(i); let shown = '';
+$('set').onclick = () => { App.do('settings'); }; $('prev').onclick = () => App.do('prev'); $('next').onclick = () => App.do('next'); $('go').onclick = () => App.do('scene'); $('pause').onclick = () => App.do('pause');
+addEventListener('keydown', e => { if (e.key === 'Escape') App.do('close'); });
+App.listen(s => {
+  const w = App.story(s); document.documentElement.style.setProperty('--lamp', '#' + w.lamp); document.documentElement.style.setProperty('--line', '#' + w.line);
+  if (shown !== w.id + w.title) {
+    shown = w.id + w.title; $('art').src = 'art/' + w.look + '.webp'; $('title').textContent = w.title; $('go').textContent = w.go;
+    $('stops').replaceChildren(...w.short.map((n, i) => App.el('button', { textContent: n, title: w.stops[i], onclick: () => App.do('go:' + i) })));
+  }
+  [...$('stops').children].forEach((b, i) => b.setAttribute('aria-current', i === s.stop)); $('scene').textContent = w.stops[s.stop] || ''; $('status').textContent = s.status; $('pause').textContent = s.paused ? '動かす' : '一時停止';
+});
+</script></body></html>
